@@ -1,0 +1,1 @@
+{"name":"jenu-campus-direct","private":true,"version":"3.1.0","engines":{"node":"24.x"},"scripts":{"build":"tar -xzf campus.tar.gz && node --check serve.cjs && node --check rooms.cjs","start":"node serve.cjs"}}
