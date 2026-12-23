@@ -1,11 +1,11 @@
-const {fresh,commit}=require('./sync.cjs')
+const {fresh,commit,snapshot}=require('./sync.cjs')
 const {randomInt,randomUUID}=require('node:crypto')
 const timeout=45000
 function player(d){
   if(!d||!Number.isFinite(d.x)||!Number.isFinite(d.z)||Math.abs(d.x)>650||Math.abs(d.z)>650||![0,1].includes(d.s))return
   const num=(v,m)=>Number.isFinite(v)?Math.max(-m,Math.min(m,v)):0
   const b=Array.isArray(d.b)&&d.b.length===7&&d.b.every(Number.isFinite)?d.b:null
-  return {x:d.x,z:d.z,y:num(d.y,49),a:num(d.a,1e5),s:d.s,p:num(d.p,16),j:num(d.j,3),n:typeof d.n==='string'?d.n.slice(0,10):'同学',b,w:!!d.w,g:!!d.g}
+  return {x:d.x,z:d.z,y:num(d.y,49),a:num(d.a,1e5),s:d.s,p:num(d.p,16),j:num(d.j,3),n:typeof d.n==='string'?d.n.slice(0,10):'同学',b,w:!!d.w,g:!!d.g,v:num(d.v,1)}
 }
 // A private per-visit key stays with each player. Invitees only receive public avatar IDs.
 function apply(prev,input,now=Date.now()){
@@ -32,10 +32,15 @@ function apply(prev,input,now=Date.now()){
   member.at=now
   member.d=d
   if(op==='sync'&&cmd&&Number.isSafeInteger(cmd.id)&&cmd.id>member.ack){
-    if(cmd.a?.[0]===d.s)commit(state.scene,cmd.a)
+    if(cmd.a?.[0]===d.s){
+      const scene=state.scene,k=d.s
+      state.scene={...scene,round:scene.round.slice(),cuts:scene.cuts.slice()}
+      state.scene.cuts[k]=scene.cuts[k].slice()
+      commit(state.scene,cmd.a)
+    }
     member.ack=cmd.id
   }
-  return {state,reply:{ack:member.ack,list:live.filter(p=>p!==member).map(p=>({...p.d,id:p.id})),snap:state.scene.rev===rev?undefined:state.scene}}
+  return {state,reply:{ack:member.ack,list:live.filter(p=>p!==member).map(p=>({...p.d,id:p.id})),snap:snapshot(state.scene,rev)}}
 }
 async function exchange(store,input){
   for(let step=0;step<7;step++){
@@ -53,7 +58,10 @@ function memory(){
   const rooms=new Map()
   setInterval(()=>{for(const [k,item] of rooms)if(!item.data.players.some(p=>p.at>Date.now()-timeout))rooms.delete(k)},30000).unref()
   return {
-    async read(code){return structuredClone(rooms.get(code))},
+    async read(code){
+      const entry=rooms.get(code)
+      if(entry)return {etag:entry.etag,data:{scene:entry.data.scene,players:structuredClone(entry.data.players)}}
+    },
     async write(code,data,etag){
       if(rooms.get(code)?.etag!==etag)return false
       if(!etag&&rooms.size>=150)throw Error('busy')
