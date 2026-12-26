@@ -36,7 +36,7 @@ function apply(prev,input,now=Date.now()){
       const scene=state.scene,k=d.s
       state.scene={...scene,round:scene.round.slice(),cuts:scene.cuts.slice()}
       state.scene.cuts[k]=scene.cuts[k].slice()
-      commit(state.scene,cmd.a)
+      commit(state.scene,cmd.a,now)
     }
     member.ack=cmd.id
   }
